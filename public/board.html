@@ -4,10 +4,10 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex, nofollow" />
-    <title>Hear-back board</title>
+    <title>Weekly update board</title>
     <meta
       name="description"
-      content="One countdown to Dec 11 San Francisco time, with India week timers."
+      content="Four weekly update cutoffs: Monday 12:30 PM IST, which is Sunday 11:00 PM PT."
     />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -244,6 +244,16 @@
         font-weight: 700;
         letter-spacing: -0.04em;
       }
+
+      .week .sf {
+        margin-top: 0.5vh;
+        font-size: 1.35vw;
+        font-weight: 600;
+        color: var(--mute);
+        letter-spacing: -0.01em;
+      }
+
+      .week.current .sf { color: var(--ink); }
     </style>
   </head>
   <body>
@@ -267,7 +277,7 @@
         </div>
       </section>
 
-      <section class="hero" aria-label="Days until December 11">
+      <section class="hero" aria-label="Days until the next weekly update cutoff">
         <div class="marks">
           <div class="logo yc" aria-label="Y Combinator">
             <svg viewBox="0 0 48 48" aria-hidden="true">
@@ -290,16 +300,20 @@
         </div>
       </section>
 
-      <section class="weeks" id="weeks" aria-label="India weeks until the deadline"></section>
+      <section class="weeks" id="weeks" aria-label="Next four weekly update cutoffs"></section>
     </main>
 
     <script>
-      var DEADLINE = Date.parse("2026-12-12T07:59:59.000Z");
+      // Updates sent before Monday 12:30 PM IST count for that week.
+      // 12:30 PM IST = 07:00 UTC = Sunday 11:00 PM PT (PST, UTC-8, all four dates).
+      var FIRST_CUTOFF = Date.parse("2026-12-21T07:00:00.000Z");
+      var WEEKS = 4;
       var SUBMITTED = Date.parse("2026-11-03T04:00:00.000Z");
       var MS_DAY = 86400000;
       var IST = "Asia/Kolkata";
       var SF = "America/Los_Angeles";
-      var weekKey = "";
+      var CUTOFFS = [];
+      for (var c = 0; c < WEEKS; c++) CUTOFFS.push(FIRST_CUTOFF + c * 7 * MS_DAY);
 
       function grab(date, timeZone) {
         var fmt = new Intl.DateTimeFormat("en-GB", {
@@ -319,53 +333,11 @@
         return out;
       }
 
-      function numParts(ms, timeZone) {
-        var fmt = new Intl.DateTimeFormat("en-GB", {
-          timeZone: timeZone,
-          year: "numeric",
-          month: "2-digit",
-          day: "2-digit",
-          hour: "2-digit",
-          minute: "2-digit",
-          second: "2-digit",
-          hour12: false
-        });
-        var list = fmt.formatToParts(new Date(ms));
-        var out = {};
-        for (var i = 0; i < list.length; i++) out[list[i].type] = list[i].value;
-        out.hour = String(Number(out.hour) % 24);
-        return out;
-      }
-
-      function wallToUtc(y, m, d, h, min, s, timeZone) {
-        var utc = Date.UTC(y, m - 1, d, h, min, s);
-        for (var i = 0; i < 3; i++) {
-          var g = numParts(utc, timeZone);
-          var got = Date.UTC(+g.year, +g.month - 1, +g.day, +g.hour, +g.minute, +g.second);
-          utc += Date.UTC(y, m - 1, d, h, min, s) - got;
+      function nextCutoff(nowMs) {
+        for (var i = 0; i < CUTOFFS.length; i++) {
+          if (CUTOFFS[i] > nowMs) return i;
         }
-        return utc;
-      }
-
-      function istMondayStart(now) {
-        var g = grab(now, IST);
-        var weekday = { Mon: 0, Tue: 1, Wed: 2, Thu: 3, Fri: 4, Sat: 5, Sun: 6 }[g.weekday];
-        var nums = numParts(now.getTime(), IST);
-        var noon = wallToUtc(+nums.year, +nums.month, +nums.day, 12, 0, 0, IST);
-        var mondayNoon = noon - weekday * MS_DAY;
-        var m = numParts(mondayNoon, IST);
-        return wallToUtc(+m.year, +m.month, +m.day, 0, 0, 0, IST);
-      }
-
-      function indiaWeeks(now) {
-        var weeks = [];
-        var start = istMondayStart(now);
-        while (start < DEADLINE && weeks.length < 6) {
-          var next = start + 7 * MS_DAY;
-          weeks.push({ start: start, end: Math.min(next, DEADLINE + 1000) });
-          start = next;
-        }
-        return weeks;
+        return -1;
       }
 
       function clockTime(p) {
@@ -386,47 +358,50 @@
         }).format(new Date(ms));
       }
 
-      function rangeLabel(start, end) {
-        var opt = { timeZone: IST, weekday: "short", month: "short", day: "numeric" };
-        var a = new Intl.DateTimeFormat("en-US", opt).format(new Date(start));
-        var b = new Intl.DateTimeFormat("en-US", opt).format(new Date(end - 1000));
-        return a + "  –  " + b;
+      function cutoffLabel(ms) {
+        return pretty(ms, IST) + " IST";
+      }
+
+      function cutoffLabelSf(ms) {
+        return "= " + pretty(ms, SF) + " PT";
+      }
+
+      var built = false;
+
+      function buildWeeks() {
+        var box = document.getElementById("weeks");
+        var html = "";
+        for (var i = 0; i < CUTOFFS.length; i++) {
+          html +=
+            '<article class="week" data-week="' + i + '">' +
+            '<div><div class="kicker" data-kicker></div><div class="range">' +
+            cutoffLabel(CUTOFFS[i]) +
+            '</div><div class="sf">' + cutoffLabelSf(CUTOFFS[i]) + "</div></div>" +
+            '<div class="count"><span class="int" data-int>0</span><span class="frac" data-frac>.0000000</span></div>' +
+            "</article>";
+        }
+        box.innerHTML = html;
+        built = true;
       }
 
       function paintWeeks(now) {
-        var weeks = indiaWeeks(now);
-        var key = weeks.map(function (w) { return w.start; }).join(",");
-        var box = document.getElementById("weeks");
-        if (key !== weekKey) {
-          weekKey = key;
-          var html = "";
-          for (var i = 0; i < weeks.length; i++) {
-            html +=
-              '<article class="week" data-week="' + i + '">' +
-              '<div><div class="kicker" data-kicker></div><div class="range">' +
-              rangeLabel(weeks[i].start, weeks[i].end) +
-              "</div></div>" +
-              '<div class="count"><span class="int" data-int>0</span><span class="frac" data-frac>.0000000</span></div>' +
-              "</article>";
-          }
-          box.innerHTML = html;
-        }
-        var nodes = box.querySelectorAll(".week");
-        for (var n = 0; n < weeks.length; n++) {
-          var w = weeks[n];
+        if (!built) buildWeeks();
+        var nodes = document.getElementById("weeks").querySelectorAll(".week");
+        var active = nextCutoff(now.getTime());
+        for (var n = 0; n < CUTOFFS.length; n++) {
           var node = nodes[n];
-          var left = w.end - now.getTime();
-          var current = now.getTime() >= w.start && now.getTime() < w.end;
-          var past = now.getTime() >= w.end;
+          var left = CUTOFFS[n] - now.getTime();
+          var past = left <= 0;
+          var current = n === active;
           node.className = "week" + (current ? " current" : "") + (past ? " past" : "");
           node.querySelector("[data-kicker]").textContent = past
-            ? "Done"
+            ? "Cutoff passed"
             : current
-              ? "This India week  ·  " + (n + 1) + " of " + weeks.length
-              : "India week  ·  " + (n + 1) + " of " + weeks.length;
+              ? "This week  ·  send before  ·  " + (n + 1) + " of " + CUTOFFS.length
+              : "Send before  ·  " + (n + 1) + " of " + CUTOFFS.length;
           var intEl = node.querySelector("[data-int]");
           var fracEl = node.querySelector("[data-frac]");
-          if (past || left <= 0) {
+          if (past) {
             intEl.textContent = "0";
             fracEl.textContent = ".0000000";
           } else {
@@ -447,20 +422,21 @@
         document.getElementById("sf-time").textContent = clockTime(sf);
         document.getElementById("sf-date").textContent = sf.weekday + ", " + sf.month + " " + sf.day + ", " + sf.year;
 
-        var remain = DEADLINE - now.getTime();
         var intEl = document.getElementById("days-int");
         var fracEl = document.getElementById("days-frac");
         var line = document.getElementById("deadline-line");
-        if (remain <= 0) {
+        var idx = nextCutoff(now.getTime());
+        if (idx < 0) {
           intEl.textContent = "0";
           fracEl.textContent = ".0000000";
-          line.textContent = "Dec 11 has passed";
+          line.textContent = "All four weekly cutoffs have passed";
         } else {
-          var days = remain / MS_DAY;
+          var next = CUTOFFS[idx];
+          var days = (next - now.getTime()) / MS_DAY;
           var whole = Math.floor(days);
           intEl.textContent = String(whole);
           fracEl.textContent = "." + (days - whole).toFixed(7).slice(2);
-          line.textContent = "days left  ·  " + pretty(DEADLINE, SF) + " PT   ·   " + pretty(DEADLINE, IST) + " IST";
+          line.textContent = "days left  ·  " + pretty(next, SF) + " PT   ·   " + pretty(next, IST) + " IST";
         }
         var since = Math.floor((now.getTime() - SUBMITTED) / MS_DAY);
         if (since < 0) since = 0;
