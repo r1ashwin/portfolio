@@ -394,11 +394,9 @@
           var past = left <= 0;
           var current = n === active;
           node.className = "week" + (current ? " current" : "") + (past ? " past" : "");
-          node.querySelector("[data-kicker]").textContent = past
-            ? "Cutoff passed"
-            : current
-              ? "This week  ·  send before  ·  " + (n + 1) + " of " + CUTOFFS.length
-              : "Send before  ·  " + (n + 1) + " of " + CUTOFFS.length;
+          node.querySelector("[data-kicker]").textContent = current
+            ? "This week  ·  send before  ·  " + (n + 1) + " of " + CUTOFFS.length
+            : "Send before  ·  " + (n + 1) + " of " + CUTOFFS.length;
           var intEl = node.querySelector("[data-int]");
           var fracEl = node.querySelector("[data-frac]");
           if (past) {
